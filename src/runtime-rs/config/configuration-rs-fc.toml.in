@@ -123,8 +123,9 @@ block_device_driver = "@DEFBLOCKSTORAGEDRIVER_FC@"
 # N of eight attachment slots as read-only. The remaining slots are writable.
 # Valid range: 0-7. Defaults to 1 when omitted; 0 disables read-only attachments.
 # Container root disks and read-only image devices also consume attachment slots.
+# Reserve slots for both a projected service-account volume and a ConfigMap.
 # Recreate existing sandboxes to apply this layout.
-block_device_read_only_slots = 1
+block_device_read_only_slots = 3
 
 # Specifies cache-related options will be set to block devices or not.
 # Default false

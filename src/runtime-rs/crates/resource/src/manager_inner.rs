@@ -91,6 +91,7 @@ struct ResourceCleanupSteps {
     share_fs_mount: bool,
     swap: bool,
     ephemeral_disks: bool,
+    erofs_images: bool,
 }
 
 impl ResourceManagerInner {
@@ -1237,6 +1238,13 @@ impl ResourceManagerInner {
                 .context("cleanup ephemeral disks")
             {
                 Ok(()) => steps.ephemeral_disks = true,
+                Err(e) => errors.push(e),
+            }
+        }
+
+        if !steps.erofs_images {
+            match crate::volume::erofs_volume::cleanup_sandbox_images(&self.sid) {
+                Ok(()) => steps.erofs_images = true,
                 Err(e) => errors.push(e),
             }
         }

@@ -27,7 +27,7 @@ Drop-ins are layered: `10-*` files set the platform base, `20-*` files overlay O
 | `20-oci-1.2.1-drop-in.json` | OCI bundle version 1.2.1 (e.g. k3s, rke2, NVIDIA GPU) |
 | `20-oci-1.3.0-drop-in.json` | OCI bundle version 1.3.0 (e.g. containerd 2.2.x, CBL-Mariner) |
 | `30-allow-unsafe-variables-drop-in.json` | Pods reading `spec.nodeName`, `metadata.uid`, `resourceFieldRef` or unresolved annotations |
-| `30-no-guest-files-drop-in.json` | Guest using the Go runtime or a shared filesystem, where Kata does not create source-less network-file and termination-log mounts |
+| `30-no-guest-files-drop-in.json` | Guest using the Go runtime or a shared filesystem, where Kata does not use source-less single-file mounts or EROFS watchable volumes |
 | `30-sandbox-api-drop-in.json` | Pods created through the Sandbox API (containerd `shim` sandboxer) |
 
 `cluster_config.runtime_api` selects the container manager API. The default, `task`, is for containerd's `podsandbox` sandboxer and CRI-O; it includes a pause container. Use `sandbox` for containerd's `shim` sandboxer, which has no pause container and can mount guest-local hostname and DNS templates directly.
@@ -46,6 +46,20 @@ with `SetSandboxHosts` before creating the first container and validates them
 against the policy.
 
 Genpolicy checks sandbox lifecycle and identity for `SetSandboxHosts`, not the host-provided `/etc/hosts` entries. The agent chooses the template path and rejects changes after the first successful write.
+
+By default, `guest_volumes.enabled` expects dm-verity-protected EROFS images for ConfigMap, Secret, projected, and Downward API volumes on `runtime-rs` without a shared filesystem. Use `30-no-guest-files-drop-in.json` for runtimes that share or copy these volumes instead.
+
+EROFS volumes are mounted read-only and `noexec`. Genpolicy does not pin their
+dm-verity root hashes, so do not treat their contents as trusted code.
+Shared volumes containing sealed secrets also use a guest-private copy, so
+updates to ordinary files in those volumes are not visible until the container
+is recreated.
+
+Install `mkfs.erofs` (`erofs-utils`) and `veritysetup` (`cryptsetup-bin` on
+Debian and Ubuntu) on the **host**, on the runtime shim's `PATH`. These tools
+are required for watchable volumes even when containerd uses a different
+snapshotter. The guest agent must be built with `USE_DEVMAPPER=yes`, and its
+kernel must support EROFS and dm-verity.
 
 Request/exec overrides (e.g. allowing `kubectl exec` or specific ttRPC requests) are not shipped as drop-in examples; build your own drop-in or merge the needed `request_defaults` into a local file in `genpolicy-settings.d/`.
 
